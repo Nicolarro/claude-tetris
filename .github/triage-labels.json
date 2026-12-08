@@ -1,0 +1,23 @@
+{
+  "type": [
+    { "name": "bug", "color": "d73a4a", "description": "Algo no funciona como debería" },
+    { "name": "enhancement", "color": "a2eeef", "description": "Nueva funcionalidad o mejora" },
+    { "name": "question", "color": "d876e3", "description": "Pregunta o pedido de información" },
+    { "name": "documentation", "color": "0075ca", "description": "Mejoras o correcciones en la documentación" }
+  ],
+  "area": [
+    { "name": "area: rotación", "color": "c5def5", "description": "Rotación de piezas y wall kicks (rotateCW, tryRotate)" },
+    { "name": "area: colisiones", "color": "c5def5", "description": "Movimiento, colisiones y bloqueo de piezas (collide, merge, lockPiece)" },
+    { "name": "area: puntuación", "color": "c5def5", "description": "Líneas, puntaje, nivel y velocidad de caída (clearLines, dropInterval)" },
+    { "name": "area: renderizado", "color": "c5def5", "description": "Dibujo en canvas: tablero, pieza fantasma y siguiente pieza" },
+    { "name": "area: controles", "color": "c5def5", "description": "Entrada de teclado y lista de controles" },
+    { "name": "area: bucle de juego", "color": "c5def5", "description": "Game loop, pausa, reinicio y fin de partida (loop, init, endGame)" },
+    { "name": "area: interfaz", "color": "c5def5", "description": "HUD, overlay, HTML y CSS" }
+  ],
+  "priority": [
+    { "name": "prioridad: alta", "color": "b60205", "description": "Rompe el juego o impide jugar" },
+    { "name": "prioridad: media", "color": "fbca04", "description": "Afecta la experiencia, pero se puede seguir jugando" },
+    { "name": "prioridad: baja", "color": "0e8a16", "description": "Detalle menor o mejora deseable" }
+  ],
+  "needs_info": { "name": "necesita más info", "color": "fef2c0", "description": "Falta información para poder diagnosticar el issue" }
+}

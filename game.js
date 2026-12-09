@@ -4,16 +4,110 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
-  null,
-  '#4dd0e1', // I - cyan
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#7986cb', // J - indigo
-  '#ffb74d', // L - orange
+// Visual skins. Each skin's colors[1..7] is indexed by the PIECES type values, so every
+// palette must stay in sync with PIECES. boardBg must be opaque: draw() paints it instead of
+// clearing the canvas. drawBlock(ctx, px, py, size, color, alpha) paints one cell whose
+// top-left corner is (px, py); drawBlock() below has already set globalAlpha.
+const SKINS = {
+  retro: {
+    label: 'Retro',
+    colors: [
+      null,
+      '#4dd0e1', // I - cyan
+      '#ffd54f', // O - yellow
+      '#ba68c8', // T - purple
+      '#81c784', // S - green
+      '#e57373', // Z - red
+      '#7986cb', // J - indigo
+      '#ffb74d', // L - orange
+    ],
+    boardBg: '#1a1a25',
+    gridColor: '#22222e',
+    drawBlock(c, px, py, size, color) {
+      c.fillStyle = color;
+      c.fillRect(px + 1, py + 1, size - 2, size - 2);
+      // highlight
+      c.fillStyle = 'rgba(255,255,255,0.12)';
+      c.fillRect(px + 1, py + 1, size - 2, 4);
+    },
+  },
+  neon: {
+    label: 'Neón',
+    //       I          O          T          S          Z          J          L
+    colors: [null, '#00f0ff', '#fff200', '#d400ff', '#39ff14', '#ff1744', '#2979ff', '#ff9100'],
+    boardBg: '#000000',
+    gridColor: '#10101c',
+    drawBlock(c, px, py, size, color, alpha) {
+      // dim core
+      c.fillStyle = color;
+      c.globalAlpha = alpha * 0.3;
+      c.fillRect(px + 3, py + 3, size - 6, size - 6);
+      // glowing tube
+      c.globalAlpha = alpha;
+      c.shadowColor = color;
+      c.shadowBlur = 12;
+      c.strokeStyle = color;
+      c.lineWidth = 2;
+      c.strokeRect(px + 3, py + 3, size - 6, size - 6);
+      c.shadowBlur = 0; // keep the glow from leaking into the grid and later drawing
+      // bright center of the tube
+      c.strokeStyle = 'rgba(255,255,255,0.75)';
+      c.lineWidth = 1;
+      c.strokeRect(px + 3.5, py + 3.5, size - 7, size - 7);
+    },
+  },
+  pastel: {
+    label: 'Pastel',
+    //       I          O          T          S          Z          J          L
+    colors: [null, '#a0e7e5', '#fff1a8', '#d7b8f3', '#b9eacb', '#ffb3c1', '#b4c8f5', '#ffd3a8'],
+    boardBg: '#fbf7fd',
+    gridColor: '#efe7f4',
+    drawBlock(c, px, py, size, color, alpha) {
+      roundRectPath(c, px + 2, py + 2, size - 4, size - 4, size * 0.25);
+      c.fillStyle = color;
+      c.fill();
+      // The outline stays opaque even on the ghost so it still reads on the light board.
+      c.globalAlpha = 1;
+      c.strokeStyle = 'rgba(110,90,140,0.35)';
+      c.lineWidth = 1;
+      c.stroke();
+      c.globalAlpha = alpha;
+      // soft shine
+      roundRectPath(c, px + 6, py + 5, size * 0.4, size * 0.16, size * 0.08);
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.fill();
+    },
+  },
+  pixel: {
+    label: 'Pixel art',
+    //       I          O          T          S          Z          J          L
+    colors: [null, '#29adff', '#ffec27', '#a64dff', '#00e436', '#ff004d', '#3f5fe0', '#ffa300'],
+    boardBg: '#1d2b53',
+    gridColor: '#25366a',
+    drawBlock(c, px, py, size, color) {
+      c.fillStyle = color;
+      c.fillRect(px, py, size, size);
+      const u = size / PIXEL_GRID;
+      for (const [style, rects] of PIXEL_TEXTURE) {
+        c.fillStyle = style;
+        for (const [x, y, w, h] of rects) c.fillRect(px + x * u, py + y * u, w * u, h * u);
+      }
+    },
+  },
+};
+
+// Texture painted over every pixel-art block, as [x, y, w, h] rects in 1/PIXEL_GRID-cell
+// units: light bevel top-left, dark bevel bottom-right, a shine pixel and a diagonal dither.
+const PIXEL_GRID = 6;
+const PIXEL_TEXTURE = [
+  ['rgba(255,255,255,0.45)', [[0, 0, 6, 1], [0, 1, 1, 5]]],
+  ['rgba(0,0,0,0.4)',        [[1, 5, 5, 1], [5, 1, 1, 4]]],
+  ['rgba(255,255,255,0.7)',  [[1, 1, 1, 1]]],
+  ['rgba(255,255,255,0.2)',  [[3, 1, 1, 1], [2, 2, 1, 1], [1, 3, 1, 1]]],
+  ['rgba(0,0,0,0.2)',        [[4, 3, 1, 1], [3, 4, 1, 1]]],
 ];
+
+let activeSkin = SKINS.retro;
 
 const PIECES = [
   null,
@@ -156,20 +250,27 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+// Rounded-rectangle path built with arcTo, which every canvas supports (unlike ctx.roundRect).
+function roundRectPath(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
-  context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  const a = alpha ?? 1;
+  context.globalAlpha = a;
+  activeSkin.drawBlock(context, x * size, y * size, size, activeSkin.colors[colorIndex], a);
   context.globalAlpha = 1;
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = activeSkin.gridColor;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -186,7 +287,8 @@ function drawGrid() {
 }
 
 function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = activeSkin.boardBg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawGrid();
 
   // board
@@ -209,7 +311,8 @@ function draw() {
 
 function drawNext() {
   const NB = 30;
-  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  nextCtx.fillStyle = activeSkin.boardBg;
+  nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
   const shape = next.shape;
   const offX = Math.floor((4 - shape[0].length) / 2);
   const offY = Math.floor((4 - shape.length) / 2);
@@ -217,6 +320,53 @@ function drawNext() {
     for (let c = 0; c < shape[r].length; c++)
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
 }
+
+// ---- Skin selector: persistence, page chrome and live switching ----
+const SKIN_STORAGE_KEY = 'tetris.skin';
+const skinSelect = document.getElementById('skin-select');
+
+// Falls back to retro for unknown keys. Returns the key that was applied.
+function applySkin(key) {
+  if (!Object.prototype.hasOwnProperty.call(SKINS, key)) key = 'retro';
+  activeSkin = SKINS[key];
+  document.body.dataset.skin = key; // drives the [data-skin] custom properties in style.css
+  skinSelect.value = key;
+  return key;
+}
+
+function loadSkin() {
+  let saved = null;
+  try { saved = localStorage.getItem(SKIN_STORAGE_KEY); } catch { /* storage unavailable */ }
+  applySkin(saved);
+}
+
+for (const [key, skin] of Object.entries(SKINS)) skinSelect.add(new Option(skin.label, key));
+
+skinSelect.addEventListener('change', () => {
+  const key = applySkin(skinSelect.value);
+  try { localStorage.setItem(SKIN_STORAGE_KEY, key); } catch { /* not persisted */ }
+  // The loop is stopped while paused or after game over, so repaint right away.
+  if (current) {
+    draw();
+    drawNext();
+  }
+  skinSelect.blur(); // hand the arrow keys back to the game
+});
+
+// The game's own keys (see the document keydown handler) must not reach a focused select:
+// arrows and type-ahead would switch skins mid-game. Drop focus and let the event bubble on
+// to the game. Other keys (Tab, Alt+↓, letters, shortcuts) keep working on the select, and
+// while paused or after game over the game ignores arrows and Space, so the select keeps them.
+const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyP', 'KeyX']);
+const SELECT_NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
+skinSelect.addEventListener('keydown', e => {
+  if (!GAME_KEYS.has(e.code) || e.ctrlKey || e.altKey || e.metaKey) return;
+  if ((paused || gameOver) && SELECT_NAV_KEYS.has(e.code)) return;
+  e.preventDefault();
+  skinSelect.blur();
+});
+
+loadSkin(); // before init() draws the first frame
 
 function endGame() {
   gameOver = true;

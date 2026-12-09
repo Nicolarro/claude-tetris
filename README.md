@@ -39,6 +39,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Soft drop** (bajada acelerada) y **hard drop** (caída instantánea).
 - **Pieza fantasma** (_ghost piece_): muestra dónde aterrizará la pieza actual.
 - **Vista previa** de la siguiente pieza.
+- **Skins visuales** (Retro, Neón, Pastel y Pixel art) que cambian al instante el aspecto del tablero, la vista previa y la página; la elección se guarda en `localStorage`.
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
@@ -97,12 +98,12 @@ El juego se compone de tres archivos que cooperan:
 Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
-- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
+- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza, la lista de controles y el selector de skin (`<select id="skin-select">`).
 - Un overlay para los estados **PAUSA** y **GAME OVER**.
 
 ### 2. `style.css`
 
-Aporta el aspecto visual con estética _dark / retro arcade_: fondo oscuro, tipografía monoespaciada para los marcadores y _backdrop blur_ en los overlays.
+Aporta el aspecto visual: tipografía monoespaciada para los marcadores y _backdrop blur_ en los overlays. Los colores de la página (fondo, etiquetas, marcadores y bordes de los canvas) son propiedades personalizadas CSS (`--page-bg`, `--label`, `--value`…) que cambian según el atributo `data-skin` del `<body>`. La skin Retro, por defecto, mantiene la estética _dark / retro arcade_ original.
 
 ### 3. `game.js`
 
@@ -117,6 +118,7 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Puntuación**: usa la tabla clásica `[0, 100, 300, 500, 800]` multiplicada por el nivel actual; el hard drop suma 2 puntos por celda recorrida y el soft drop 1 punto por fila.
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
+- **Skins** (`SKINS`): cada skin define su paleta `colors` (indexada por el tipo de pieza), el fondo del tablero (`boardBg`), el color de la rejilla (`gridColor`) y su propia función `drawBlock`. `drawBlock()` delega en la skin activa: Neón añade brillo con `shadowBlur`, Pastel simula bordes redondeados con `arcTo` y Pixel art pinta una textura de píxeles con bisel. La elección se guarda en `localStorage` (clave `tetris.skin`) y se aplica sin recargar, también en pausa o tras el Game Over.
 
 ### Flujo del juego
 
@@ -173,11 +175,13 @@ Algunos parámetros fáciles de tunear en `game.js`:
 | `COLS`         | Columnas del tablero                     | `10`                  |
 | `ROWS`         | Filas del tablero                        | `20`                  |
 | `BLOCK`        | Tamaño en píxeles de cada celda          | `30`                  |
-| `COLORS`       | Paleta de colores por tipo de pieza      | 7 colores             |
+| `SKINS`        | Skins: colores, fondo, rejilla y dibujo  | 4 skins (`retro`)     |
 | `LINE_SCORES`  | Puntos por 1, 2, 3 o 4 líneas eliminadas | `[0,100,300,500,800]` |
 | `dropInterval` | Velocidad inicial de caída en ms         | `1000`                |
 
 > Si cambias `COLS`, `ROWS` o `BLOCK`, recuerda ajustar también `width` y `height` del `<canvas id="board">` en `index.html` para que coincida (`COLS × BLOCK` × `ROWS × BLOCK`).
+
+> Para añadir una skin, agrega una entrada a `SKINS` con `label`, `colors` (7 colores en el orden de `PIECES`: I, O, T, S, Z, J, L), `boardBg`, `gridColor` y `drawBlock`. El selector se rellena solo a partir de `SKINS`. Para que cambie también la página, añade un bloque `body[data-skin="clave"]` con sus variables en `style.css`. Si `drawBlock` usa `shadowBlur`, devuélvelo a `0` al terminar cada bloque.
 
 ---
 

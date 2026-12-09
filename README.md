@@ -17,6 +17,7 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
+  - [Récords](#récords)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -42,6 +43,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Pantalla de inicio** y **tabla de récords** local (top 5, mejor combo y líneas máximas) guardada en `localStorage`.
 
 ---
 
@@ -88,6 +90,26 @@ Después abre `http://localhost:8000` en el navegador.
 
 ---
 
+## Récords
+
+El juego guarda en el navegador (`localStorage`) las **5 mejores puntuaciones**, el **mejor combo** y las **líneas máximas** conseguidas en una partida.
+
+- **Pantalla de inicio**: al abrir la página se muestra la tabla de récords (nombre, puntos, líneas y nivel), el mejor combo y las líneas máximas. La partida empieza al pulsar **Jugar**; mientras tanto las teclas del juego no hacen nada.
+- **Game Over**: el overlay muestra la misma tabla. Si tu puntuación entra en el top 5 (es mayor que 0 y hay menos de 5 récords o supera al quinto), aparece **«¡Nuevo récord!»** con tu puesto y un campo para el nombre (máximo 12 caracteres, se rellena con el último nombre usado). Pulsa **Guardar** o `Enter` y la nueva fila quedará resaltada. Si pulsas **Reiniciar** sin guardar, la puntuación no se registra.
+- **Mejor combo**: el mayor número de piezas seguidas que eliminan al menos una línea cada una. **Líneas máximas**: el mayor número de líneas eliminadas en una sola partida. Ambos se actualizan al terminar cada partida, aunque la puntuación no entre en el top, y se marcan con «¡Nuevo!» cuando se superan.
+- **Borrar récords**: botón de la pantalla de inicio. Pide confirmación en el propio botón: el texto cambia a «¿Confirmar?» y hay que volver a pulsarlo en menos de 3 segundos. Borra el top 5, el mejor combo y las líneas máximas.
+
+Claves usadas en `localStorage`:
+
+| Clave             | Contenido                                                             |
+| ----------------- | --------------------------------------------------------------------- |
+| `tetris.records`  | `{ top: [{ name, score, lines, level, date }], bestCombo, maxLines }` |
+| `tetris.lastName` | Último nombre guardado (para rellenar el campo)                       |
+
+Si los datos guardados están corruptos o el navegador bloquea `localStorage`, el juego sigue funcionando con la tabla vacía.
+
+---
+
 ## Cómo funciona
 
 El juego se compone de tres archivos que cooperan:
@@ -98,7 +120,8 @@ Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
-- Un overlay para los estados **PAUSA** y **GAME OVER**.
+- Una **pantalla de inicio** (`#start-screen`) con la tabla de récords y los botones **Jugar** y **Borrar récords**.
+- Un overlay para los estados **PAUSA** y **GAME OVER** (este último incluye la tabla de récords y el campo para el nombre).
 
 ### 2. `style.css`
 
@@ -121,6 +144,8 @@ Contiene toda la lógica del juego. A grandes rasgos:
 ### Flujo del juego
 
 ```
+showStartScreen()                   → pantalla de inicio con récords (sin game loop)
+  ↓ clic en "Jugar"
 init()
   ├─ createBoard()                  → matriz vacía
   ├─ next = randomPiece()
@@ -131,12 +156,12 @@ init()
      ├─ acumula dt
      ├─ si dt ≥ dropInterval → baja la pieza o llama a lockPiece()
      ├─ draw()  (grid + tablero + ghost + pieza actual)
-     └─ requestAnimationFrame(loop)
+     └─ si !gameOver → requestAnimationFrame(loop)
 
    keydown → mover / rotar / soft-drop / hard-drop / pausa
 ```
 
-Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()` y se muestra el overlay de **Game Over**.
+Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()`, se detiene el game loop y se muestra el overlay de **Game Over** con la tabla de récords.
 
 ---
 
@@ -158,7 +183,7 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 03-tetris/
 ├── index.html      # Estructura del DOM y canvas
 ├── style.css       # Estilos del juego (dark theme)
-├── game.js         # Toda la lógica del Tetris (~300 líneas)
+├── game.js         # Toda la lógica del Tetris (~500 líneas)
 └── README.md
 ```
 

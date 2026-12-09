@@ -34,10 +34,10 @@
           <span class="label">CONTROLS</span>
           <ul>
             <li><kbd>←</kbd><kbd>→</kbd> mover</li>
-            <li><kbd>↑</kbd> rotar</li>
+            <li><kbd>↑</kbd><kbd>X</kbd> rotar</li>
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
-            <li><kbd>P</kbd> pausa</li>
+            <li><kbd>P</kbd><kbd>Esc</kbd> pausa</li>
           </ul>
         </div>
       </aside>
@@ -48,6 +48,45 @@
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
         <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="pause-menu" class="overlay hidden">
+      <div class="overlay-box">
+        <div id="pause-main" class="pause-view">
+          <p class="pause-title">PAUSA</p>
+          <button id="resume-btn" class="menu-btn menu-item" data-action="resume">Reanudar</button>
+          <button class="menu-btn menu-item" data-action="restart">Reiniciar</button>
+          <button id="controls-btn" class="menu-btn menu-item" data-action="controls">Ver controles</button>
+          <div id="level-control" class="menu-item level-control" tabindex="0" role="group" aria-label="Nivel inicial">
+            <span class="level-label">Nivel inicial</span>
+            <div class="level-stepper">
+              <button id="level-down-btn" class="menu-btn level-btn" data-action="level-down" tabindex="-1" aria-label="Bajar nivel inicial">−</button>
+              <span id="start-level" aria-live="polite">1</span>
+              <button id="level-up-btn" class="menu-btn level-btn" data-action="level-up" tabindex="-1" aria-label="Subir nivel inicial">+</button>
+            </div>
+            <span class="menu-hint">Se aplica a la próxima partida</span>
+          </div>
+        </div>
+
+        <div id="pause-controls" class="pause-view hidden">
+          <p class="pause-title">CONTROLES</p>
+          <ul class="menu-controls">
+            <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span> mover</li>
+            <li><span class="keys"><kbd>↑</kbd><kbd>X</kbd></span> rotar</li>
+            <li><span class="keys"><kbd>↓</kbd></span> bajar</li>
+            <li><span class="keys"><kbd>Espacio</kbd></span> caída instantánea</li>
+            <li><span class="keys"><kbd>P</kbd><kbd>Esc</kbd></span> pausa / menú</li>
+          </ul>
+          <p class="menu-subtitle">EN EL MENÚ</p>
+          <ul class="menu-controls">
+            <li><span class="keys"><kbd>↑</kbd><kbd>↓</kbd></span> elegir opción</li>
+            <li><span class="keys"><kbd>Enter</kbd></span> confirmar</li>
+            <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span> cambiar nivel inicial</li>
+            <li><span class="keys"><kbd>Esc</kbd></span> volver / reanudar</li>
+          </ul>
+          <button id="controls-back-btn" class="menu-btn menu-item" data-action="back">Volver</button>
+        </div>
       </div>
     </div>
   </div>

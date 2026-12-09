@@ -120,6 +120,129 @@ kbd {
   align-items: center;
 }
 
+/* ---- Menú de pausa ---- */
+.pause-view {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pause-view.hidden {
+  display: none;
+}
+
+.pause-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: #7aa2f7;
+  margin-bottom: 6px;
+}
+
+.menu-btn {
+  width: 100%;
+  background: #22223a;
+  color: #e0e0e0;
+  border: 1px solid #3a3a5a;
+  border-radius: 6px;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.menu-btn:hover:not(:disabled) {
+  background: #2e2e4e;
+  border-color: #7aa2f7;
+}
+
+.menu-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid #7aa2f7;
+  outline-offset: 2px;
+}
+
+.level-control {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #3a3a5a;
+  border-radius: 6px;
+}
+
+.level-label {
+  font-size: 12px;
+  color: #888;
+  letter-spacing: 1px;
+}
+
+.level-stepper {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.level-btn {
+  width: 36px;
+  padding: 4px 0;
+  font-size: 16px;
+}
+
+#start-level {
+  min-width: 2ch;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  color: #7aa2f7;
+}
+
+.menu-hint {
+  font-size: 11px;
+  color: #555570;
+}
+
+.menu-subtitle {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #555570;
+}
+
+.menu-controls {
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-controls li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #aaa;
+}
+
+.menu-controls .keys {
+  display: inline-flex;
+  gap: 4px;
+  min-width: 96px;
+}
+
 #overlay-title {
   font-size: 28px;
   font-weight: 800;

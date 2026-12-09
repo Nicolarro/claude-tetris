@@ -41,6 +41,7 @@ const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let combo = 0, maxCombo = 0, onStartScreen = true, pendingRecord = null, resetConfirmTimer = null, resetArmedAt = 0;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -137,7 +138,10 @@ function softDrop() {
 
 function lockPiece() {
   merge();
+  const linesBefore = lines;
   clearLines();
+  if (lines > linesBefore) maxCombo = Math.max(maxCombo, ++combo);
+  else combo = 0;
   spawn();
 }
 
@@ -224,6 +228,7 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  showGameOverRecords();
 }
 
 function togglePause() {
@@ -253,11 +258,224 @@ function loop(ts) {
     }
   }
   draw();
-  animId = requestAnimationFrame(loop);
+  // A gravity lock can end the game inside this frame; endGame()'s cancel can't stop a frame already running.
+  if (!gameOver) animId = requestAnimationFrame(loop);
 }
+
+// ---- Récords ----
+const RECORDS_KEY = 'tetris.records';
+const LAST_NAME_KEY = 'tetris.lastName';
+const MAX_RECORDS = 5;
+const NAME_MAX_LENGTH = 12;
+const DEFAULT_PLAYER_NAME = 'Jugador';
+const RESET_CONFIRM_MS = 3000;
+const RESET_MIN_CONFIRM_MS = 400; // a double-click must not arm and confirm in one go
+const NAME_FOCUS_DELAY_MS = 600;  // let in-flight game keys (Space, X...) land before the name field takes focus
+
+const startScreen = document.getElementById('start-screen');
+const playBtn = document.getElementById('play-btn');
+const resetRecordsBtn = document.getElementById('reset-records-btn');
+const overlayRecords = document.getElementById('overlay-records');
+const recordForm = document.getElementById('record-form');
+const recordMsg = document.getElementById('record-msg');
+const recordNameInput = document.getElementById('record-name');
+const recordSaveBtn = document.getElementById('record-save-btn');
+
+function defaultRecords() {
+  return { top: [], bestCombo: 0, maxLines: 0 };
+}
+
+function toCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function sanitizeRecord(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const recordScore = toCount(entry.score);
+  if (!recordScore) return null;
+  return {
+    name: String(entry.name ?? '').trim().slice(0, NAME_MAX_LENGTH) || DEFAULT_PLAYER_NAME,
+    score: recordScore,
+    lines: toCount(entry.lines),
+    level: toCount(entry.level) || 1,
+    date: typeof entry.date === 'string' ? entry.date : '',
+  };
+}
+
+// Corrupt, missing or inaccessible storage falls back to empty records.
+function loadRecords() {
+  try {
+    const data = JSON.parse(localStorage.getItem(RECORDS_KEY));
+    if (!data || typeof data !== 'object') return defaultRecords();
+    const top = (Array.isArray(data.top) ? data.top : [])
+      .map(sanitizeRecord)
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_RECORDS);
+    return { top, bestCombo: toCount(data.bestCombo), maxLines: toCount(data.maxLines) };
+  } catch {
+    return defaultRecords();
+  }
+}
+
+function saveRecords(records) {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  } catch {
+    // Storage blocked or full: the game keeps working without persistence.
+  }
+}
+
+function loadLastName() {
+  try {
+    return (localStorage.getItem(LAST_NAME_KEY) || '').slice(0, NAME_MAX_LENGTH);
+  } catch {
+    return '';
+  }
+}
+
+function saveLastName(name) {
+  try {
+    localStorage.setItem(LAST_NAME_KEY, name);
+  } catch {
+    // Ignore: the name just won't be prefilled next time.
+  }
+}
+
+function qualifiesForTop(value, top) {
+  return value > 0 && (top.length < MAX_RECORDS || value > top[top.length - 1].score);
+}
+
+// Fills a `.records` block (start screen or game over). Names go through textContent only.
+function renderRecords(container, records, highlightIndex = -1) {
+  const body = container.querySelector('.records-body');
+  body.replaceChildren();
+  if (!records.top.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = 5;
+    cell.className = 'records-empty';
+    cell.textContent = 'Aún no hay récords';
+  }
+  records.top.forEach((entry, i) => {
+    const row = body.insertRow();
+    if (i === highlightIndex) row.classList.add('record-highlight');
+    for (const value of [i + 1, entry.name, entry.score.toLocaleString(), entry.lines, entry.level]) {
+      row.insertCell().textContent = value;
+    }
+  });
+  container.querySelector('.best-combo').textContent = records.bestCombo;
+  container.querySelector('.max-lines').textContent = records.maxLines;
+}
+
+function showStartScreen() {
+  onStartScreen = true;
+  renderRecords(startScreen, loadRecords());
+  startScreen.classList.remove('hidden');
+}
+
+function startGame() {
+  onStartScreen = false;
+  cancelResetConfirm();
+  startScreen.classList.add('hidden');
+  init();
+}
+
+function cancelResetConfirm() {
+  clearTimeout(resetConfirmTimer);
+  resetConfirmTimer = null;
+  resetRecordsBtn.textContent = 'Borrar récords';
+  resetRecordsBtn.classList.remove('confirming');
+}
+
+// Two-step inline confirm: first click arms the button for a few seconds, second click clears.
+function onResetRecordsClick() {
+  if (resetConfirmTimer === null) {
+    resetRecordsBtn.textContent = '¿Confirmar?';
+    resetRecordsBtn.classList.add('confirming');
+    resetArmedAt = performance.now();
+    resetConfirmTimer = setTimeout(cancelResetConfirm, RESET_CONFIRM_MS);
+    return;
+  }
+  if (performance.now() - resetArmedAt < RESET_MIN_CONFIRM_MS) return; // double-click or key repeat
+  cancelResetConfirm();
+  try {
+    localStorage.removeItem(RECORDS_KEY);
+  } catch {
+    // Nothing was persisted anyway.
+  }
+  renderRecords(startScreen, loadRecords());
+}
+
+function resetGameOverRecords() {
+  pendingRecord = null;
+  overlayRecords.hidden = true;
+  // Drop focus from the clicked Jugar/Reiniciar/Guardar button so a later Space or Enter can't click it again.
+  document.activeElement?.blur?.();
+}
+
+// Called by endGame(): updates best combo / max lines and offers to save a top-5 score.
+function showGameOverRecords() {
+  const records = loadRecords();
+  const newCombo = maxCombo > records.bestCombo;
+  const newLines = lines > records.maxLines;
+  if (newCombo) records.bestCombo = maxCombo;
+  if (newLines) records.maxLines = lines;
+  if (newCombo || newLines) saveRecords(records);
+
+  renderRecords(overlayRecords, records);
+  overlayRecords.querySelector('.best-combo-new').hidden = !newCombo;
+  overlayRecords.querySelector('.max-lines-new').hidden = !newLines;
+  overlayRecords.hidden = false;
+
+  const pending = qualifiesForTop(score, records.top) ? { score, lines, level } : null;
+  pendingRecord = pending;
+  recordForm.hidden = !pending;
+  if (pending) {
+    const position = records.top.filter(entry => entry.score >= score).length + 1;
+    recordMsg.textContent = `¡Nuevo récord! Puesto #${position}`;
+    recordNameInput.value = loadLastName();
+    setTimeout(() => {
+      if (pendingRecord !== pending || document.activeElement === recordNameInput) return;
+      recordNameInput.focus();
+      recordNameInput.select();
+    }, NAME_FOCUS_DELAY_MS);
+  }
+}
+
+function saveRecord() {
+  if (!pendingRecord) return;
+  const name = recordNameInput.value.trim().slice(0, NAME_MAX_LENGTH) || DEFAULT_PLAYER_NAME;
+  const entry = { name, ...pendingRecord, date: new Date().toISOString() };
+  const records = loadRecords();
+  // Re-apply this game's stats in case the save in showGameOverRecords() failed (storage blocked/full).
+  records.bestCombo = Math.max(records.bestCombo, maxCombo);
+  records.maxLines = Math.max(records.maxLines, lines);
+  records.top.push(entry);
+  records.top.sort((a, b) => b.score - a.score);
+  records.top.splice(MAX_RECORDS);
+  saveRecords(records);
+  saveLastName(name);
+  pendingRecord = null;
+  document.activeElement?.blur?.();
+  recordForm.hidden = true;
+  renderRecords(overlayRecords, records, records.top.indexOf(entry));
+}
+
+playBtn.addEventListener('click', startGame);
+resetRecordsBtn.addEventListener('click', onResetRecordsClick);
+recordSaveBtn.addEventListener('click', saveRecord);
+recordNameInput.addEventListener('keydown', e => {
+  e.stopPropagation(); // typing a name (Space, P, arrows...) must never reach the game controls
+  if (e.repeat && e.key.length === 1) e.preventDefault(); // a game key held through game over must not type
+  if (e.key === 'Enter' && !e.isComposing) saveRecord();
+});
 
 function init() {
   board = createBoard();
+  combo = 0;
+  maxCombo = 0;
+  resetGameOverRecords();
   score = 0;
   lines = 0;
   level = 1;
@@ -275,6 +493,7 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (onStartScreen) return; // no game yet (`current` is undefined)
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -301,4 +520,4 @@ document.addEventListener('keydown', e => {
 
 restartBtn.addEventListener('click', init);
 
-init();
+showStartScreen();

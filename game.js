@@ -263,6 +263,9 @@ function loop(ts) {
     }
   }
   draw();
+  // Si lockPiece() terminó la partida en este frame, endGame() solo canceló
+  // el frame que ya se estaba ejecutando: no hay que programar otro.
+  if (gameOver) return;
   animId = requestAnimationFrame(loop);
 }
 
